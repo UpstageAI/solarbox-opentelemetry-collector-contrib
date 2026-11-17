@@ -133,6 +133,41 @@ func TestReconnectIfUnhealthy(t *testing.T) {
 	}
 }
 
+func TestReconnectAuthenticationSurvivesCredentialClearing(t *testing.T) {
+	for _, tt := range []struct {
+		auth amqp.Authentication
+		want amqp.Authentication
+	}{
+		{
+			auth: &amqp.PlainAuth{Username: "test-user", Password: "test-password"},
+			want: &amqp.PlainAuth{Username: "test-user", Password: "test-password"},
+		},
+		{
+			auth: &amqp.AMQPlainAuth{Username: "test-user", Password: "test-password"},
+			want: &amqp.AMQPlainAuth{Username: "test-user", Password: "test-password"},
+		},
+	} {
+		t.Run(tt.auth.Mechanism(), func(t *testing.T) {
+			connection := &connectionHolder{config: amqp.Config{SASL: []amqp.Authentication{tt.auth}}}
+			for range 2 {
+				config := connection.newDialConfig()
+				assert.NotSame(t, tt.auth, config.SASL[0])
+				// AMQPLAIN encodes a map, so wire field order is not stable.
+				// Compare credentials without depending on serialization order.
+				assert.Equal(t, tt.want, config.SASL[0])
+				// Match the SDK's successful-handshake credential clearing.
+				switch current := config.SASL[0].(type) {
+				case *amqp.PlainAuth:
+					current.Password = ""
+				case *amqp.AMQPlainAuth:
+					current.Password = ""
+				}
+				assert.Equal(t, tt.want, tt.auth)
+			}
+		})
+	}
+}
+
 func TestIsConnected(t *testing.T) {
 	logger := zap.NewNop()
 	connection := &connectionHolder{

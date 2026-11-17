@@ -149,6 +149,19 @@ linters:
 
   # all available settings of specific linters
   settings:
+    modernize:
+      # Preserve the x/tools v0.42 / Go 1.25 modernization policy while security
+      # patches require x/tools v0.49 / Go 1.26. Adopt new style rules separately.
+      disable:
+        - newexpr
+        - errorsastype
+        - atomictypes
+        - embedlit
+        - importcomment
+        - reflecttypeassert
+        - slicesbackward
+        - slicesclip
+        - waitgroupgo
     depguard:
       rules:
         denied-deps:
